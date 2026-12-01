@@ -116,6 +116,9 @@ pub fn editing(key: KeyEvent) -> Action {
         // the hands of anyone who learned it are not wrong.
         (KeyCode::Char('p'), true, _) => Action::Paste,
 
+        // The other redo key every editor has, beside whatever the config put redo on.
+        (KeyCode::Char('z' | 'Z'), true, true) => Action::Redo,
+
         (KeyCode::Left, true, _) => Action::Move(Motion::Word(-1), shift),
         (KeyCode::Right, true, _) => Action::Move(Motion::Word(1), shift),
         // Control with Up and Down walks the blocks the way control with Left and Right
@@ -371,6 +374,14 @@ mod tests {
         // And the prompt that Quit puts up is not itself left by the same keys.
         assert_eq!(quitting(press(KeyCode::Esc, KeyModifiers::NONE)), Action::Cancel);
         assert_eq!(quitting(press(KeyCode::Char('d'), KeyModifiers::CONTROL)), Action::Nothing);
+    }
+
+    #[test]
+    fn redoes_from_the_shifted_undo_key() {
+        let both = KeyModifiers::CONTROL | KeyModifiers::SHIFT;
+        assert_eq!(editing(press(KeyCode::Char('Z'), both)), Action::Redo);
+        assert_eq!(control(KeyCode::Char('y')), Action::Redo);
+        assert_eq!(control(KeyCode::Char('z')), Action::Undo);
     }
 
     #[test]

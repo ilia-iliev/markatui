@@ -83,6 +83,7 @@ Always
   by word              ctrl+left, ctrl+right
   to the ends          ctrl+home, ctrl+end
   select               shift with any of them
+  redo                 ctrl+shift+z
 
 In the find bar
   move between fields  tab
