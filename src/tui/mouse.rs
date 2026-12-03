@@ -32,7 +32,7 @@ impl App {
     /// The window moves and the cursor stays where it is, so a writer can read on and
     /// come back to the line they were writing. The caret goes off the screen with it,
     /// until the next keystroke brings the window back to it.
-    fn wheel(&mut self, rows: isize) {
+    pub(super) fn wheel(&mut self, rows: isize) {
         let last = self.document.height().saturating_sub(self.viewport);
         self.scroll = self.scroll.saturating_add_signed(rows).min(last);
         self.follow = false;

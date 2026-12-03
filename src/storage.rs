@@ -57,8 +57,17 @@ fn config_dir() -> Option<PathBuf> {
     Some(home("XDG_CONFIG_HOME", ".config")?.join("markatui"))
 }
 
-/// Where the editor's own notes to itself live.
+/// The copies of each document the recovery history keeps, a folder to a document.
+pub fn recovery_dir() -> Option<PathBuf> {
+    Some(state_dir()?.join("recovery"))
+}
+
+/// Where the editor's own notes to itself live. A test run keeps its notes, and its
+/// recovery copies, out of the writer's own.
 fn state_dir() -> Option<PathBuf> {
+    if cfg!(test) {
+        return Some(std::env::temp_dir().join("markatui-test-state"));
+    }
     Some(home("XDG_STATE_HOME", ".local/state")?.join("markatui"))
 }
 

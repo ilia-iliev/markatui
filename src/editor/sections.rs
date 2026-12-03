@@ -98,6 +98,7 @@ impl Editor {
     /// whole block. Backspace leaves the caret at the end of what was before it, Delete
     /// at the head of what was after.
     pub fn delete_section(&mut self, step: Step) {
+        self.keep_before_edit();
         if let Some(span) = self.selection().filter(|span| span.first != span.last) {
             self.delete_blocks(span.first, span.last, step);
             return;

@@ -60,6 +60,7 @@ impl App {
                 self.reading = !self.reading;
                 self.grammar = false;
             }
+            Action::Recover => self.open_recovery(),
             Action::Quit => self.leave(),
             _ => {}
         }
@@ -94,7 +95,11 @@ impl App {
         match action {
             // A failed save keeps the editor open rather than losing the text.
             Action::SaveAndQuit => self.quit = self.save(),
-            Action::DiscardAndQuit => self.quit = true,
+            // Unsaved work is let go of, so it goes into the recovery history first.
+            Action::DiscardAndQuit => {
+                self.editor.keep_before_edit();
+                self.quit = true;
+            }
             Action::Cancel => self.mode = Mode::Editing,
             _ => {}
         }
@@ -116,6 +121,19 @@ impl App {
             Action::Cancel => self.mode = Mode::Editing,
             _ => {}
         }
+    }
+
+    /// Up and down walk the copies, a page key or the wheel reads down the one on the
+    /// screen, and the window stays where those put it rather than following a caret.
+    pub(super) fn act_recovering(&mut self, action: Action) {
+        match action {
+            Action::Row(step, _) => self.step_version(step),
+            Action::Page(step, _) => self.wheel(step as isize * self.viewport as isize),
+            Action::Restore => self.restore_version(),
+            Action::Cancel => drop(self.close_recovery()),
+            _ => {}
+        }
+        self.follow = self.mode != Mode::Recovering;
     }
 
     pub(super) fn act_muting(&mut self, action: Action) {

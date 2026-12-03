@@ -191,6 +191,7 @@ impl Editor {
         if self.search.choice.is_none() {
             return;
         }
+        self.keep_before_edit();
         let replacement = self.search.replacement.clone();
         self.active.insert(&replacement);
         self.record_edit();
@@ -206,6 +207,7 @@ impl Editor {
         if found.is_empty() {
             return;
         }
+        self.keep_before_edit();
         for occurrence in found.iter().rev() {
             let block = Arc::make_mut(&mut self.blocks[occurrence.block]);
             let range = byte_offset(block, occurrence.at)..byte_offset(block, occurrence.end);

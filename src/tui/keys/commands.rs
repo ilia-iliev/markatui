@@ -19,6 +19,12 @@ pub struct Command {
 const COMMANDS: &[Command] = &[
     Command { section: "Document", name: "save", default: "ctrl+s", action: Action::Save },
     Command { section: "Document", name: "quit", default: "ctrl+q", action: Action::Quit },
+    Command {
+        section: "Document",
+        name: "recovery_history",
+        default: "alt+h",
+        action: Action::Recover,
+    },
     Command { section: "Edit", name: "undo", default: "ctrl+z", action: Action::Undo },
     Command { section: "Edit", name: "redo", default: "ctrl+y", action: Action::Redo },
     Command { section: "Edit", name: "select_all", default: "ctrl+a", action: Action::SelectAll },

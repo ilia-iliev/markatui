@@ -1023,3 +1023,76 @@ fn saves_again_without_complaining_about_its_own_write() {
     assert_eq!(fs::read_to_string(&path).unwrap(), "oneXY\n");
     fs::remove_dir_all(directory).unwrap();
 }
+
+/// The sources of the recovery points kept since the last look, and why each was kept.
+fn kept(editor: &mut Editor) -> Vec<(String, bool)> {
+    editor.take_checkpoints().iter().map(|point| (point.source(), point.urgent())).collect()
+}
+
+/// A selection going is kept first, whatever takes it and however small it is: a cut, a
+/// Backspace over it, typing or pasting over it, across blocks or inside one.
+#[test]
+fn keeps_the_document_before_a_selection_goes() {
+    let mut editor = document("one\n\ntwo");
+    editor.activate(0, 0);
+    editor.extend_to(0, 1);
+    editor.delete(1);
+    assert_eq!(kept(&mut editor), [("one\n\ntwo".to_string(), true)]);
+
+    editor.activate(0, 0);
+    editor.extend_to(1, 1);
+    editor.insert("pasted");
+    assert_eq!(kept(&mut editor), [("ne\n\ntwo".to_string(), true)]);
+}
+
+/// Ordinary typing and deleting are undo's alone.
+#[test]
+fn keeps_nothing_for_typing_and_deleting_a_character() {
+    let mut editor = document("one");
+    editor.activate(0, 3);
+    editor.insert("s");
+    editor.delete(-1);
+    editor.delete_word(-1);
+    assert!(kept(&mut editor).is_empty());
+}
+
+#[test]
+fn keeps_the_document_before_a_section_goes_or_every_occurrence_is_replaced() {
+    let mut editor = document("- one\n- two");
+    editor.delete_section(1);
+    assert_eq!(kept(&mut editor), [("- one\n- two".to_string(), true)]);
+
+    let mut editor = document("cat\n\na cat");
+    editor.open_search();
+    editor.search_for("cat");
+    editor.search.replacement = "dog".to_string();
+    editor.replace_all();
+    assert_eq!(kept(&mut editor), [("cat\n\na cat".to_string(), true)]);
+}
+
+/// A checkpoint in a pause is only taken where the text has moved on since the last one.
+#[test]
+fn checkpoints_only_what_has_changed() {
+    let mut editor = document("one");
+    editor.checkpoint();
+    editor.checkpoint();
+    assert_eq!(kept(&mut editor), [("one".to_string(), false)]);
+
+    editor.activate(0, 3);
+    editor.insert("s");
+    editor.checkpoint();
+    assert_eq!(kept(&mut editor), [("ones".to_string(), false)]);
+}
+
+/// A version put back is one edit: undo takes it away again, and it waits to be saved.
+#[test]
+fn restores_a_version_as_an_edit_undo_takes_back() {
+    let mut editor = document("now");
+    editor.restore_version("# Then\n\nolder text");
+    assert_eq!(texts(&editor), ["# Then", "older text"]);
+    assert!(editor.dirty());
+    assert_eq!(kept(&mut editor), [("now".to_string(), true)]);
+
+    editor.undo();
+    assert_eq!(texts(&editor), ["now"]);
+}

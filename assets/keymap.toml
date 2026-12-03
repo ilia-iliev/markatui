@@ -3,6 +3,7 @@
 # Document
 save = "ctrl+s"
 quit = "ctrl+q"
+recovery_history = "alt+h"
 
 # Edit
 undo = "ctrl+z"

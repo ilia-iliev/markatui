@@ -36,6 +36,9 @@ impl App {
         if self.mode == Mode::Searching {
             return self.search_lines(width);
         }
+        if self.mode == Mode::Recovering {
+            return self.recovery_lines();
+        }
         if let Some(first) = self.notice.first() {
             // A config with a great deal wrong with it is not worth the whole screen: one
             // line of it is shown, and the rest are counted on the end of that line.

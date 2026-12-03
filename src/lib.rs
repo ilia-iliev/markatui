@@ -4,7 +4,7 @@
 //! Three layers, and the line between them is where a terminal starts mattering:
 //!
 //! - the core — [`editor`], [`active`], [`parse`], [`marks`], [`lint`], [`layout`],
-//!   [`storage`], [`text`], [`style`] — knows nothing about terminals and is tested
+//!   [`storage`], [`recovery`], [`text`], [`style`] — knows nothing about terminals and is tested
 //!   without one; the pieces only one of them uses sit inside it, so blocks and search
 //!   live under [`editor`] and the spell checker under [`lint`];
 //! - [`tui`] draws and reads the keyboard and the mouse through any terminal;
@@ -16,6 +16,7 @@ pub mod layout;
 pub mod lint;
 pub mod marks;
 pub mod parse;
+pub mod recovery;
 pub mod storage;
 pub mod style;
 pub mod text;

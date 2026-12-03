@@ -57,13 +57,11 @@ impl Editor {
     /// the same time. That one costs nothing to save: the source is cut in more places,
     /// not changed.
     pub(super) fn read(source: &str, path: PathBuf, error: Option<String>) -> Self {
-        let mut segments = parse::segments(source);
-        let hoisted = blocks::normalise(&mut segments);
-        let blocks: Vec<Arc<String>> = segments.blocks.into_iter().map(Arc::new).collect();
+        let (blocks, gaps, hoisted) = parsed(source);
         let mut editor = Editor {
             active: Active::new(&blocks[0], usize::MAX),
             blocks,
-            gaps: segments.gaps.into_iter().map(Arc::new).collect(),
+            gaps,
             index: 0,
             anchor: None,
             undo: VecDeque::new(),
@@ -77,6 +75,8 @@ impl Editor {
             unreadable: false,
             seen: None,
             insisted: false,
+            kept: Vec::new(),
+            kept_last: None,
             error,
             lint: LintState::default(),
             search: SearchState::default(),
@@ -138,6 +138,16 @@ impl Editor {
     pub fn remember_position(&self) {
         storage::remember(&self.path, self.index);
     }
+}
+
+/// `source` cut into blocks and the gaps between them, with any picture left among the
+/// words broken out — and whether there was one.
+pub(super) fn parsed(source: &str) -> (Vec<Arc<String>>, Vec<Arc<String>>, bool) {
+    let mut segments = parse::segments(source);
+    let hoisted = blocks::normalise(&mut segments);
+    let blocks = segments.blocks.into_iter().map(Arc::new).collect();
+    let gaps = segments.gaps.into_iter().map(Arc::new).collect();
+    (blocks, gaps, hoisted)
 }
 
 /// When the file was last written, or nothing where there is no file to ask about. The

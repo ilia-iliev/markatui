@@ -1273,3 +1273,70 @@ fn keeps_the_caret_on_its_character_in_a_wide_table() {
     let row: Vec<char> = screen[position.y as usize].chars().collect();
     assert_eq!(row.get(position.x as usize), Some(&'q'), "{position:?} in {screen:#?}");
 }
+
+/// Whatever the app's recovery thread still had waiting, written, and the copies of the
+/// document it now holds, newest first.
+fn recovered(app: &mut App, path: &Path) -> Vec<String> {
+    app.recovery = Recovery::start(path);
+    app.recovery.versions().iter().map(|version| version.text().unwrap()).collect()
+}
+
+/// A pause after an edit is checkpointed, but no more than once a minute; an edit that
+/// takes text away is kept whenever it comes.
+#[test]
+fn checkpoints_in_a_pause_at_most_once_a_minute() {
+    let path = document("idle", "one");
+    let mut app = app(&path);
+    let paused = || Instant::now().checked_sub(Duration::from_secs(10));
+
+    app.act(Action::Type("A".into()));
+    app.edited_at = paused();
+    app.checkpoint_when_idle();
+    assert_eq!(recovered(&mut app, &path), ["Aone"]);
+
+    app.act(Action::Type("B".into()));
+    app.edited_at = paused();
+    app.checkpoint_when_idle();
+    assert_eq!(recovered(&mut app, &path), ["Aone"]);
+
+    app.act(Action::SelectAll);
+    app.act(Action::Cut);
+    assert_eq!(recovered(&mut app, &path), ["ABone", "Aone"]);
+    forget(&path);
+}
+
+/// A copy put back is the document's next edit: the file is not touched until it is
+/// saved, and undo takes the copy away again.
+#[test]
+fn restores_a_copy_without_writing_the_file() {
+    let path = document("restore", "first draft");
+    let mut app = app(&path);
+    app.act(Action::SelectAll);
+    app.act(Action::Type("second".into()));
+    app.act(Action::Save);
+    assert_eq!(recovered(&mut app, &path), ["first draft"]);
+
+    app.act(Action::Recover);
+    assert!(app.mode == Mode::Recovering);
+    assert_eq!(recover::shown(&app.editor, &app.browse).source(), "first draft");
+    app.act(Action::Restore);
+
+    assert!(app.mode == Mode::Editing);
+    assert_eq!(app.editor.source(), "first draft");
+    assert!(app.editor.dirty());
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "second");
+    app.act(Action::Undo);
+    assert_eq!(app.editor.source(), "second");
+    forget(&path);
+}
+
+/// With nothing kept yet the history does not open, and says why.
+#[test]
+fn says_so_when_there_is_no_history_to_look_through() {
+    let path = document("no-history", "untouched");
+    let mut app = app(&path);
+    app.act(Action::Recover);
+    assert!(app.mode == Mode::Editing);
+    assert_eq!(app.footer(80), ["No recovery history for this file yet"]);
+    forget(&path);
+}

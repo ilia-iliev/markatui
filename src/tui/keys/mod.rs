@@ -88,6 +88,9 @@ pub enum Action {
     CycleLint(Step),
     Learn,
     MuteCheck,
+    /// Look back through the recovery history, and put the copy on the screen back.
+    Recover,
+    Restore,
     /// The quit prompt's three answers.
     SaveAndQuit,
     DiscardAndQuit,
@@ -179,6 +182,23 @@ pub fn searching(key: KeyEvent) -> Action {
         (KeyCode::Char(_), true) => Action::Nothing,
         (KeyCode::Char(character), false) => Action::Type(character.to_string()),
         _ => Action::Nothing,
+    }
+}
+
+/// What a keystroke means while looking back through the recovery history: up and down
+/// walk the copies, the page keys read down the one on the screen, and it is restored or
+/// let go the way any question at the foot of the screen is answered.
+pub fn recovering(key: KeyEvent) -> Action {
+    // The key that opened the history is another way of closing it.
+    if config::get().keys.command(key) == Some(Action::Recover) {
+        return Action::Cancel;
+    }
+    match key.code {
+        KeyCode::Up => Action::Row(-1, false),
+        KeyCode::Down => Action::Row(1, false),
+        KeyCode::PageUp => Action::Page(-1, false),
+        KeyCode::PageDown => Action::Page(1, false),
+        _ => prompt(key, Action::Restore, Action::Cancel),
     }
 }
 

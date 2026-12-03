@@ -11,6 +11,7 @@ mod link;
 mod mouse;
 mod pictures;
 pub(crate) mod probe;
+mod recover;
 mod scroll;
 mod status;
 mod terminal;
@@ -20,12 +21,14 @@ pub mod view;
 use crate::active::Step;
 use crate::editor::{Editor, Motion};
 use crate::lint;
+use crate::recovery::Recovery;
 use crate::storage;
 use crate::tui::clipboard::{Clipboard, Paste};
 use crate::tui::images::Gallery;
 use crate::tui::keys::Action;
 use crate::tui::pictures::PastedPicture;
 use crate::tui::probe::Keyboard;
+use crate::tui::recover::Browse;
 use crossterm::event::{self, Event};
 use crossterm::terminal::{BeginSynchronizedUpdate, EndSynchronizedUpdate};
 use crossterm::{execute, queue};
@@ -83,6 +86,8 @@ enum Mode {
     /// checker finishes with a block on a thread of its own, and what is under the cursor
     /// can change between the question and the answer.
     Muting(String),
+    /// Looking back through the recovery history.
+    Recovering,
 }
 
 impl Mode {
@@ -96,6 +101,7 @@ impl Mode {
             Mode::Quitting => keys::prompt(key, Action::SaveAndQuit, Action::DiscardAndQuit),
             Mode::Overwriting(_) => keys::prompt(key, Action::Save, Action::Cancel),
             Mode::Muting(_) => keys::prompt(key, Action::MuteCheck, Action::Cancel),
+            Mode::Recovering => keys::recovering(key),
         }
     }
 
@@ -108,6 +114,7 @@ impl Mode {
             Mode::Quitting => App::act_quitting,
             Mode::Overwriting(_) => App::act_overwriting,
             Mode::Muting(_) => App::act_muting,
+            Mode::Recovering => App::act_recovering,
         }
     }
 }
@@ -154,6 +161,13 @@ struct App {
     /// bindings arrive as keys of their own and whether a frame can be sent in one piece.
     keyboard: Keyboard,
     pictures: Vec<PastedPicture>,
+    /// The copies of the document kept apart from undo, and the one being looked at.
+    recovery: Recovery,
+    browse: Option<Browse>,
+    /// When the text last changed, until a checkpoint has been taken of it, and when the
+    /// last checkpoint taken in a pause was.
+    edited_at: Option<Instant>,
+    checkpointed_at: Option<Instant>,
     quit: bool,
 }
 
@@ -211,6 +225,10 @@ impl App {
             notice: Vec::new(),
             keyboard,
             pictures: Vec::new(),
+            recovery: Recovery::start(path),
+            browse: None,
+            edited_at: None,
+            checkpointed_at: None,
             quit: false,
         };
         // Open the way the last run closed. A writer who turned the checker off did not
@@ -326,6 +344,7 @@ impl App {
             self.generation = generation;
             self.editor.refresh_lint();
         }
+        self.checkpoint_when_idle();
         Ok(())
     }
 
@@ -347,6 +366,7 @@ impl App {
             self.goal = None;
         }
         (self.mode.handler())(self, action);
+        self.send_checkpoints();
         self.note_hoisted();
     }
 
@@ -356,6 +376,7 @@ impl App {
         change(&mut self.editor);
         self.editor.settle(false);
         self.typed_at = Some(Instant::now());
+        self.edited_at = self.typed_at;
     }
 
     /// Control with the up and down keys walks the checker's suggestions. Where the
@@ -495,8 +516,10 @@ impl App {
     fn draw(&mut self, frame: &mut Frame) {
         let area = frame.area();
         let width = theme::column_width(area.width);
-        self.document.configure(self.grammar, self.reading);
-        self.document.rebuild(&self.editor, width, &mut self.gallery);
+        // A copy from the recovery history is shown as it reads, with nothing to check.
+        let browsing = self.browse.is_some();
+        self.document.configure(self.grammar && !browsing, self.reading || browsing);
+        self.document.rebuild(recover::shown(&self.editor, &self.browse), width, &mut self.gallery);
         // A picture that has just been read pushes everything under it down. The window
         // goes with it, so the block being written in does not move under the writer.
         self.scroll = self.scroll.saturating_add_signed(self.document.shift());
@@ -525,7 +548,7 @@ impl App {
         view::draw_with_caret(
             frame,
             text,
-            &self.editor,
+            recover::shown(&self.editor, &self.browse),
             &self.document,
             self.scroll,
             probe::synchronized_updates(self.keyboard),

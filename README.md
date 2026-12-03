@@ -30,6 +30,8 @@ markatui -keymap default          # put them all back
 
 The defaults are conventional: Ctrl+S saves, Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y redoes, Ctrl+B bolds. Alt+Up and Alt+Down move the section under the cursor - the list item and whatever is nested under it, the table row, the line of code - and the whole block where its lines have nowhere left to go. Shift+Backspace and Shift+Delete delete that same section, and one Ctrl+Z puts it back. Ctrl+K on a link follows it instead of making one, handing it to `xdg-open`. Ctrl+R switches to reading mode, where the block under the cursor renders like every other one and the checker stays quiet. Copy/paste uses the machine's clipboard.
 
+Alt+H opens the recovery history: copies of the document kept before a cut, a section delete, typing or pasting over a selection, Replace All, or discarding on quit, and once a minute at most while you pause. Up and Down walk them, Enter puts one back as an edit Ctrl+Z can undo. Nothing touches the file until you save. They live in `~/.local/state/markatui/recovery`, 100 per file and 64 MiB in all.
+
 ## Terminals
 
 I use foot, and I have verified markatui works on alacritty and kitty. All three answer the kitty keyboard protocol.

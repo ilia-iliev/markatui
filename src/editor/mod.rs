@@ -3,6 +3,7 @@
 //! what the Qt front end held minus the Qt, so none of it knows there is a terminal.
 
 mod blocks;
+mod checkpoint;
 mod file;
 mod findings;
 mod markup;
@@ -12,6 +13,7 @@ mod sections;
 mod surgery;
 mod undo;
 
+pub use checkpoint::Checkpoint;
 pub use findings::{Field, LintState, SearchState};
 pub use motion::Motion;
 
@@ -70,6 +72,10 @@ pub struct Editor {
     /// Whether the writer has said to write over the changes somebody else made. It
     /// holds until that save has gone through, and then the file is watched again.
     insisted: bool,
+    /// Recovery points waiting to be handed over, and the last one taken, which says
+    /// whether the document has changed since.
+    kept: Vec<Checkpoint>,
+    kept_last: Option<Checkpoint>,
     pub error: Option<String>,
     pub lint: LintState,
     pub search: SearchState,
@@ -138,6 +144,7 @@ impl Editor {
 
     /// Type `text` where the cursor is, over whatever is selected.
     pub fn insert(&mut self, text: &str) {
+        self.keep_selection();
         if self.take_spanning_selection(text) {
             return;
         }
@@ -160,6 +167,7 @@ impl Editor {
     }
 
     fn take(&mut self, step: Step, from_block: impl Fn(&mut Active, Step) -> bool) {
+        self.keep_selection();
         if self.take_spanning_selection("") {
             return;
         }
@@ -202,6 +210,7 @@ impl Editor {
     /// The half of Enter that ends the block: the second press in a paragraph, and the
     /// first everywhere the line break has no meaning of its own.
     fn end_block(&mut self) {
+        self.keep_selection();
         if self.take_spanning_selection("") {
             return;
         }
