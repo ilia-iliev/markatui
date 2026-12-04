@@ -304,6 +304,73 @@ fn ends_a_list_that_was_only_ever_one_item() {
     assert_eq!(texts(&editor), [""]);
 }
 
+/// A new item opened inside bold words carries the bold with it: the stars close before
+/// the break and open again after it, rather than one item keeping the opening pair and
+/// the next getting the closing one.
+#[test]
+fn carries_emphasis_over_into_the_next_item() {
+    let mut editor = document("1. **bold**");
+    editor.activate(0, 7);
+    editor.enter();
+    assert_eq!(texts(&editor), ["1. **bo**\n2. **ld**"]);
+
+    // The markers go snug against the words, not against the space between them.
+    let mut editor = document("- **one two**");
+    editor.activate(0, 7);
+    editor.enter();
+    assert_eq!(texts(&editor), ["- **one**\n-  **two**"]);
+
+    let mut editor = document("- *a **bc** d*");
+    editor.activate(0, 8);
+    editor.enter();
+    assert_eq!(texts(&editor), ["- *a **b***\n- ***c** d*"]);
+}
+
+/// At the edge of the words the markers belong to the words, and the break goes outside
+/// them: Enter at the start of a bold item opens a new one above it, and at the end one
+/// below it.
+#[test]
+fn breaks_outside_the_markers_at_the_edge_of_the_words() {
+    let mut editor = document("1. **one**\n2. **two**");
+    editor.activate(0, 16);
+    editor.enter();
+    assert_eq!(texts(&editor), ["1. **one**\n2. \n3. **two**"]);
+
+    let mut editor = document("- **one**");
+    editor.activate(0, 7);
+    editor.enter();
+    assert_eq!(texts(&editor), ["- **one**\n- "]);
+}
+
+/// Bold runs on over a line break, so the first Enter leaves it be; the block broken in
+/// two keeps it either side, the way an item does.
+#[test]
+fn carries_emphasis_over_into_the_next_paragraph() {
+    let mut editor = document("**bold**");
+    editor.activate(0, 4);
+    editor.enter();
+    assert_eq!(texts(&editor), ["**bo\nld**"]);
+    editor.enter();
+    assert_eq!(texts(&editor), ["**bo**", "**ld**"]);
+
+    let mut editor = document("# **bold**");
+    editor.activate(0, 6);
+    editor.enter();
+    assert_eq!(texts(&editor), ["# **bo**", "**ld**"]);
+}
+
+/// A line broken at the edge of bold words breaks outside the markers, which would
+/// otherwise be left on a line of their own, open to nothing.
+#[test]
+fn breaks_a_paragraph_outside_the_markers_at_the_edge_of_the_words() {
+    let mut editor = document("**one**");
+    editor.activate(0, 2);
+    editor.enter();
+    assert_eq!(texts(&editor), ["\n**one**"]);
+    editor.enter();
+    assert_eq!(texts(&editor), ["", "**one**"]);
+}
+
 #[test]
 fn marks_the_lines_the_writer_is_standing_on() {
     let mut editor = document("one\ntwo");

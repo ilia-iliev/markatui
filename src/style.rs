@@ -5,7 +5,7 @@
 //! layout's business.
 
 use crate::parse::{self, Kind};
-use crate::text::{byte_offset, length};
+use crate::text::{byte_offset, char_at, length};
 use pulldown_cmark::{Event, Parser, Tag};
 use std::ops::Range;
 
@@ -165,6 +165,34 @@ fn mark_delimiters(frame: &Frame, cursor: Option<usize>, bytes: &mut [u16]) {
             mark(bytes, content.end..frame.range.end, bits);
         }
     }
+}
+
+/// The markers of a span, in characters: the ones that open it and the ones that close it.
+pub struct Span {
+    pub open: Range<usize>,
+    pub close: Range<usize>,
+}
+
+/// The bold, italic and strikeout spans standing either side of `cursor`, outermost first.
+/// These are the ones a line broken there would leave open.
+pub fn spans_at(text: &str, cursor: usize) -> Vec<Span> {
+    let at = byte_offset(text, cursor);
+    Parser::new_ext(text, parse::options())
+        .into_offset_iter()
+        .filter(|(_, range)| range.start < at && at < range.end)
+        .filter_map(|(event, range)| {
+            let width = match event {
+                Event::Start(Tag::Strong) => 2,
+                Event::Start(Tag::Emphasis) => 1,
+                Event::Start(Tag::Strikethrough) => {
+                    text[range.clone()].bytes().take_while(|byte| *byte == b'~').count()
+                }
+                _ => return None,
+            };
+            let (start, end) = (char_at(text, range.start), char_at(text, range.end));
+            Some(Span { open: start..start + width, close: end - width..end })
+        })
+        .collect()
 }
 
 /// The bits a heading `level` deep carries. Markdown has six levels and no more, so

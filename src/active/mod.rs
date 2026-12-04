@@ -308,13 +308,15 @@ impl Active {
     /// Where the block would break in two if the writer pressed Enter here: what is in
     /// front of the cursor and what is behind it, with the newline they typed a moment
     /// ago taken out from between them. There is one to take out only where a first
-    /// Enter left it: a heading breaks on the press that ends it.
-    pub fn split(&self) -> (String, String) {
-        let before = match self.character_before() {
-            Some('\n') => self.cursor - 1,
-            _ => self.cursor,
-        };
-        (self.slice(0, before).to_string(), self.slice(self.cursor, self.length()).to_string())
+    /// Enter left it: a heading breaks on the press that ends it. Bold or italic running
+    /// over the break is closed in front and opened again behind.
+    pub fn split(&mut self) -> (String, String) {
+        if self.ends_block() {
+            self.replace(self.cursor - 1, self.cursor, "");
+            self.place(self.cursor - 1);
+        }
+        self.break_spans("");
+        (self.slice(0, self.cursor).to_string(), self.slice(self.cursor, self.length()).to_string())
     }
 
     /// Whether an Enter here ends the block rather than adding a line to it — which is
@@ -534,7 +536,7 @@ x",
 
     #[test]
     fn breaks_the_block_at_the_newline_the_writer_just_typed() {
-        let active = at("one\n", 4);
+        let mut active = at("one\n", 4);
         assert!(active.ends_block());
         assert_eq!(active.split(), ("one".to_string(), String::new()));
         assert!(!at("one", 3).ends_block());

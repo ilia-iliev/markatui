@@ -8,7 +8,9 @@
 
 use crate::active::{Active, Step};
 use crate::marks::{self, Mark};
+use crate::style;
 use crate::text::length;
+use std::ops::Range;
 
 impl Active {
     /// Put `marker` either side of the selection, or start an empty pair to type into.
@@ -183,6 +185,46 @@ impl Active {
         self.anchor = None;
         self.place(at);
         true
+    }
+
+    /// Break the line at the cursor into the next list item, `next` being its marker.
+    pub fn open_item(&mut self, next: &str) {
+        self.insert("");
+        self.break_spans(&format!("\n{next}"));
+    }
+
+    /// Put `between` at the cursor as a break no bold or italic runs over. What the
+    /// cursor stands inside is closed before the break and opened again after it, so both
+    /// halves keep it.
+    pub(super) fn break_spans(&mut self, between: &str) {
+        self.step_out_of_markers();
+        let open = style::spans_at(&self.text, self.cursor);
+        let close: String = open.iter().rev().map(|span| self.markers(&span.close)).collect();
+        let reopen: String = open.iter().map(|span| self.markers(&span.open)).collect();
+
+        // Snug against the words either side, leaving the space between them where it was.
+        let start = length(self.slice(0, self.cursor).trim_end());
+        let end = self.length() - length(self.slice(self.cursor, self.length()).trim_start());
+        self.replace(end, end, &reopen);
+        self.replace(self.cursor, self.cursor, between);
+        self.replace(start, start, &close);
+        self.place(self.cursor + length(&close) + length(between));
+    }
+
+    /// At the edge of the words the markers go with the words: the cursor steps out past
+    /// them, so that a break there takes the words whole.
+    pub fn step_out_of_markers(&mut self) {
+        for span in style::spans_at(&self.text, self.cursor).iter().rev() {
+            if self.cursor <= span.open.end {
+                self.place(span.open.start);
+            } else if self.cursor >= span.close.start {
+                self.place(span.close.end);
+            }
+        }
+    }
+
+    fn markers(&self, range: &Range<usize>) -> &str {
+        self.slice(range.start, range.end)
     }
 
     /// End the list: the marker of the empty item the writer pressed Enter on comes off,

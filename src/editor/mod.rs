@@ -222,7 +222,7 @@ impl Editor {
         match self.active.item() {
             Some(item) if !item.empty => {
                 self.active.rewrite_below(marks::moved_down);
-                self.active.insert(&format!("\n{}", item.next));
+                self.active.open_item(&item.next);
                 self.record_edit();
                 return;
             }
@@ -244,6 +244,9 @@ impl Editor {
     /// Shift+Enter: a line break inside the block, which markdown reads as one line of a
     /// paragraph running on into the next.
     pub fn line_break(&mut self) {
+        if self.selection().is_none() {
+            self.active.step_out_of_markers();
+        }
         self.insert("\n");
     }
 
