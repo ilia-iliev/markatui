@@ -567,6 +567,25 @@ fn walks_only_the_visible_text_in_reading_mode() {
     forget(&path);
 }
 
+/// Home in reading mode stops on the item's words, not on the number that is not drawn,
+/// which would leave the caret at the end of the item above.
+#[test]
+fn home_lands_on_the_visible_text_in_reading_mode() {
+    let path = document("reading-home", "1. one\n2. two\n");
+    let mut app = app(&path);
+    app.set_mode("reading");
+    let mut terminal = Terminal::new(TestBackend::new(40, 8)).expect("a test screen");
+    app.editor.activate(0, 12);
+    frame(&mut app, &mut terminal);
+    let row = app.document.caret().map(|(row, _)| row);
+
+    app.act(Action::Move(Motion::LineEdge(-1), false));
+    frame(&mut app, &mut terminal);
+    assert_eq!(app.editor.active().cursor(), 10);
+    assert_eq!(app.document.caret().map(|(row, _)| row), row);
+    forget(&path);
+}
+
 /// The three modes and the word each is written down as, both ways round.
 #[test]
 fn puts_every_mode_into_one_word_and_back() {

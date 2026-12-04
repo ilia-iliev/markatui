@@ -24,12 +24,15 @@ impl App {
         }
     }
 
-    /// Left, right and the word keys. In reading mode the markup is not drawn, so a step
-    /// that lands in it carries on a character at a time to the next thing that is.
+    /// Left, right, the word keys, Home and End. In reading mode the markup is not drawn,
+    /// so a step that lands in it carries on a character at a time to the next thing that
+    /// is: onwards for the arrows, and back into the line for Home and End.
     pub(super) fn move_cursor(&mut self, motion: Motion, extend: bool) {
         self.editor.move_cursor(motion, extend);
-        let (Motion::Character(step) | Motion::Word(step)) = motion else {
-            return;
+        let step = match motion {
+            Motion::Character(step) | Motion::Word(step) => step,
+            Motion::LineEdge(edge) => -edge,
+            _ => return,
         };
         while self.reading && !self.document.stands(self.editor.index(), self.cursor()) {
             let before = (self.editor.index(), self.cursor());
